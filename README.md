@@ -14,6 +14,7 @@ The first skill is video and audio editing (41 FFmpeg-backed tools).
 
 ## Layout
 ```
+index.html        redirects the website address to atelier/web/
 atelier/          the app (desktop Electron app, web/ PWA, plugins/, docs/)
 .github/workflows CI: tests, installer builds, GitHub Pages deploy
 ```

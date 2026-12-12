@@ -17,10 +17,11 @@ Everything is in the repo. The steps below are the parts only **you** can do (th
 Easiest with **GitHub Desktop** (no terminal): clone the repo, copy the prepared files over it (keep the `.github` folder), then *Commit to main* and *Push origin*.
 Or in a terminal, from your clone: `git add -A && git commit -m "Add Atelier v0.1.0" && git push`.
 
-## 3. Turn on the website (one-time)
-Repo → **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-Then Actions → *Atelier - deploy web build to GitHub Pages* → **Run workflow** (or just push any change under `atelier/web/`).
-Your site: **https://dr-vibess.github.io/AI-locally-uncensored-master/**
+## 3. The website
+The site address is **https://dr-vibess.github.io/AI-locally-uncensored-master/** and it opens the web app (Atelier Web Lite).
+It works in **either** Pages mode, and never affects the desktop installers (separate workflows):
+- *Deploy from a branch* (main, /root): a small `index.html` at the repo root redirects to `atelier/web/`.
+- *GitHub Actions* (recommended, cleaner URL and automatic version stamping): Repo → **Settings → Pages → Source: GitHub Actions**, then Actions → *Atelier - deploy web build to GitHub Pages* → **Run workflow**.
 Test it on a real phone: open it, *Add to Home Screen*, run a trim, then switch to airplane mode and reopen it.
 
 ## 4. Allow releases (one-time)

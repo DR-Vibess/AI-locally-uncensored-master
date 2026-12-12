@@ -9,11 +9,11 @@ const arg = (n, d) => { const i = process.argv.indexOf('--' + n); return i > 0 ?
 const platform = arg('platform', process.platform), arch = arg('arch', process.arch);
 const out = path.join(__dirname, '..', 'build', 'runtime');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'atelier-rt-'));
-const H = { 'User-Agent': 'atelier-build', ...(process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) };
+const hdr = (u) => ({ 'User-Agent': 'atelier-build', ...(process.env.GITHUB_TOKEN && /^https:\/\/(api\.)?github\.com\//.test(u) ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) });
 
-async function json(u) { const r = await fetch(u, { headers: H }); if (!r.ok) throw new Error(u + ' -> ' + r.status); return r.json(); }
+async function json(u) { const r = await fetch(u, { headers: hdr(u) }); if (!r.ok) throw new Error(u + ' -> ' + r.status); return r.json(); }
 async function download(u, dest) {
-  console.log('  ↓', u); const r = await fetch(u, { headers: H, redirect: 'follow' }); if (!r.ok) throw new Error(u + ' -> ' + r.status);
+  console.log('  ↓', u); const r = await fetch(u, { headers: hdr(u), redirect: 'follow' }); if (!r.ok) throw new Error(u + ' -> ' + r.status);
   fs.writeFileSync(dest, Buffer.from(await r.arrayBuffer())); return dest;
 }
 function extract(file, to) {
@@ -21,7 +21,10 @@ function extract(file, to) {
   if (file.endsWith('.zip')) {
     if (process.platform === 'win32') execFileSync('powershell', ['-NoProfile', '-Command', `Expand-Archive -Force '${file}' '${to}'`]);
     else execFileSync('unzip', ['-q', '-o', file, '-d', to]);
-  } else execFileSync('tar', ['-xf', file, '-C', to]);
+  } else {
+    const tar = process.platform === 'win32' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
+    execFileSync(tar, ['-xf', file, '-C', to]);
+  }
 }
 const find = (dir, name) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) { const r = find(p, name); if (r) return r; } else if (e.name === name) return p; } };
 
@@ -50,11 +53,22 @@ async function ffmpeg() {
     const f = await download(`https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/${name}`, path.join(tmp, name)), x = path.join(tmp, 'ff'); extract(f, x);
     for (const n of ['ffmpeg', 'ffprobe']) fs.copyFileSync(find(x, n + exe), path.join(dest, n + exe));
   } else {
-    // macOS: static builds from evermeet.cx (x86_64; runs on Apple Silicon via Rosetta).
-    for (const n of ['ffmpeg', 'ffprobe']) {
-      const f = await download(`https://evermeet.cx/ffmpeg/getrelease/${n}/zip`, path.join(tmp, n + '.zip')), x = path.join(tmp, n); extract(f, x);
-      fs.copyFileSync(find(x, n), path.join(dest, n));
+    // macOS: static GPL builds. Try each source in order; arm64 prefers a native build.
+    const mr = (n) => `https://ffmpeg.martin-riedl.de/redirect/latest/macos/${arch === 'arm64' ? 'arm64' : 'amd64'}/release/${n}.zip`;
+    const ev = (n) => `https://evermeet.cx/ffmpeg/getrelease/${n}/zip`;
+    const sources = arch === 'arm64' ? [mr, ev] : [ev, mr];
+    let lastErr;
+    for (const src of sources) {
+      try {
+        for (const n of ['ffmpeg', 'ffprobe']) {
+          const f = await download(src(n), path.join(tmp, n + '.zip')), x = path.join(tmp, n + '-x'); extract(f, x);
+          const bin = find(x, n); if (!bin) throw new Error(n + ' not found in archive');
+          fs.copyFileSync(bin, path.join(dest, n));
+        }
+        lastErr = null; break;
+      } catch (e) { lastErr = e; console.log('  ! source failed: ' + e.message + ' (trying next)'); }
     }
+    if (lastErr) throw lastErr;
   }
   if (platform !== 'win32') for (const n of ['ffmpeg', 'ffprobe']) fs.chmodSync(path.join(dest, n), 0o755);
 }
@@ -65,4 +79,4 @@ async function ffmpeg() {
   const only = arg('only', ''); if (!only || only === 'python') await python(); if (!only || only === 'ffmpeg') await ffmpeg();
   if (dev) { const d = path.join(__dirname, '..', 'build', 'dev-resources'); fs.mkdirSync(d, { recursive: true }); fs.rmSync(path.join(d, 'runtime'), { recursive: true, force: true }); fs.cpSync(out, path.join(d, 'runtime'), { recursive: true }); }
   console.log('Runtime ready in', out);
-})().catch((e) => { console.error('FAILED:', e.message); process.exit(1); });
+})().catch((e) => { console.error('FAILED:', e.message); if (process.env.GITHUB_ACTIONS) console.log(`::error title=Runtime download failed (${platform}-${arch})::${String(e.stack || e.message).replace(/\r?\n/g, ' | ').slice(0, 900)}`); process.exit(1); });

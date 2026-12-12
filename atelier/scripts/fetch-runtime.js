@@ -18,13 +18,12 @@ async function download(u, dest) {
 }
 function extract(file, to) {
   fs.mkdirSync(to, { recursive: true });
-  if (file.endsWith('.zip')) {
-    if (process.platform === 'win32') execFileSync('powershell', ['-NoProfile', '-Command', `Expand-Archive -Force '${file}' '${to}'`]);
-    else execFileSync('unzip', ['-q', '-o', file, '-d', to]);
-  } else {
-    const tar = process.platform === 'win32' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
-    execFileSync(tar, ['-xf', file, '-C', to]);
-  }
+  // Windows: use the built-in bsdtar (System32\\tar.exe). It reads .zip and .tar.gz, is fast on big archives, and avoids both
+  // Git's GNU tar (which treats "C:\\" as a remote host) and PowerShell's slow Expand-Archive.
+  const tar = process.platform === 'win32' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : null;
+  if (tar) execFileSync(tar, ['-xf', file, '-C', to], { stdio: 'inherit' });
+  else if (file.endsWith('.zip')) execFileSync('unzip', ['-q', '-o', file, '-d', to]);
+  else execFileSync('tar', ['-xf', file, '-C', to]);
 }
 const find = (dir, name) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) { const r = find(p, name); if (r) return r; } else if (e.name === name) return p; } };
 
@@ -51,7 +50,11 @@ async function ffmpeg() {
     const tag = platform === 'win32' ? 'win64' : (arch === 'arm64' ? 'linuxarm64' : 'linux64'), ext = platform === 'win32' ? 'zip' : 'tar.xz';
     const name = `ffmpeg-master-latest-${tag}-gpl.${ext}`;
     const f = await download(`https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/${name}`, path.join(tmp, name)), x = path.join(tmp, 'ff'); extract(f, x);
-    for (const n of ['ffmpeg', 'ffprobe']) fs.copyFileSync(find(x, n + exe), path.join(dest, n + exe));
+    for (const n of ['ffmpeg', 'ffprobe']) {
+      const bin = find(x, n + exe);
+      if (!bin) throw new Error(`${n}${exe} not found after extracting ${name}. Top-level contents: ${fs.readdirSync(x).join(', ') || '(empty)'}`);
+      fs.copyFileSync(bin, path.join(dest, n + exe));
+    }
   } else {
     // macOS: static GPL builds. Try each source in order; arm64 prefers a native build.
     const mr = (n) => `https://ffmpeg.martin-riedl.de/redirect/latest/macos/${arch === 'arm64' ? 'arm64' : 'amd64'}/release/${n}.zip`;

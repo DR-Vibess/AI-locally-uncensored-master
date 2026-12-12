@@ -26,7 +26,7 @@ Check the download against `SHA256SUMS.txt` on the same page if you like.
    ```bash
    xattr -cr /Applications/Atelier.app
    ```
-4. Apple Silicon only: the bundled FFmpeg is an Intel build and needs Rosetta. If a tool reports FFmpeg missing, run `softwareupdate --install-rosetta --agree-to-license`.
+4. Apple Silicon only: if a tool reports FFmpeg missing or will not start, install Rosetta once (`softwareupdate --install-rosetta --agree-to-license`) and try again.
 
 ## Linux
 ```bash

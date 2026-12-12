@@ -1,0 +1,13 @@
+{
+  "plugins": [
+    {
+      "id": "example-plugin",
+      "name": "Example Plugin",
+      "version": "1.0.0",
+      "category": "photo",
+      "description": "Replace this with a real entry. 'url' must be https and 'sha256' is the hash of the zip.",
+      "url": "https://github.com/YOUR-NAME/YOUR-REPO/releases/download/v1.0.0/example-plugin.zip",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ]
+}

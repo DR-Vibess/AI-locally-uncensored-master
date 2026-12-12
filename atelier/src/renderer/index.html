@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" data-theme="midnight">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; connect-src 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Atelier</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="shell">
+    <nav class="rail" id="rail" aria-label="Main">
+      <div class="brand"><span class="logo">A</span><span class="brand-name">Atelier</span></div>
+      <button class="nav active" data-view="studio"><i>◧</i><span>Studio</span></button>
+      <button class="nav" data-view="assistant"><i>✦</i><span>Assistant</span></button>
+      <button class="nav" data-view="plugins"><i>⬡</i><span>Plugins</span></button>
+      <div class="grow"></div>
+      <button class="nav" data-view="settings"><i>⚙</i><span>Settings</span></button>
+    </nav>
+    <main id="main"></main>
+  </div>
+  <div id="toasts" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+{
+  "name": "atelier",
+  "productName": "Atelier",
+  "version": "0.1.0",
+  "description": "A desktop studio that combines AI agents with installable skills and plugins. First skill: video and audio editing.",
+  "main": "src/main/main.js",
+  "author": "DR-Vibess",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "runtime": "node scripts/fetch-runtime.js",
+    "dev:runtime": "node scripts/fetch-runtime.js --dev",
+    "test": "node scripts/selftest.js",
+    "version": "node scripts/sync-version.js && git add web/version.js web/sw.js",
+    "sync-version": "node scripts/sync-version.js",
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win --x64",
+    "dist:mac:arm64": "electron-builder --mac --arm64",
+    "dist:mac:x64": "electron-builder --mac --x64",
+    "dist:linux": "electron-builder --linux --x64"
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.18"
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.drvibess.atelier",
+    "productName": "Atelier",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "plugins",
+        "to": "plugins",
+        "filter": [
+          "**/*",
+          "!**/__pycache__/**",
+          "!**/*.pyc"
+        ]
+      },
+      {
+        "from": "build/runtime",
+        "to": "runtime"
+      },
+      {
+        "from": "LICENSE",
+        "to": "licenses/LICENSE"
+      },
+      {
+        "from": "THIRD_PARTY_NOTICES.md",
+        "to": "licenses/THIRD_PARTY_NOTICES.md"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "${productName}-Setup-${version}-win-${arch}.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg"
+        }
+      ],
+      "category": "public.app-category.video"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "AudioVideo"
+    },
+    "copyright": "Copyright © 2026 DR-Vibess",
+    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}"
+  },
+  "homepage": "https://github.com/DR-Vibess/AI-locally-uncensored-master/tree/main/atelier",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/DR-Vibess/AI-locally-uncensored-master.git",
+    "directory": "atelier"
+  },
+  "bugs": {
+    "url": "https://github.com/DR-Vibess/AI-locally-uncensored-master/issues"
+  }
+}

@@ -1,0 +1,75 @@
+name: Atelier - build installers
+# Push a tag like v0.1.0 (it must match "version" in atelier/package.json) to build Windows, macOS (Apple Silicon + Intel)
+# and Linux installers and publish them on the Releases page. You can also run it by hand from the Actions tab.
+on:
+  push: { tags: ['v*'] }
+  workflow_dispatch:
+permissions: { contents: read }
+defaults: { run: { working-directory: atelier } }
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: atelier/package-lock.json }
+      - run: npm ci --ignore-scripts
+      - name: Tag must match package.json version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          PKG="v$(node -p "require('./package.json').version")"
+          if [ "$PKG" != "${GITHUB_REF_NAME}" ]; then echo "::error::Tag ${GITHUB_REF_NAME} does not match package.json version ${PKG}"; exit 1; fi
+      - name: Web build version is in sync
+        run: node scripts/sync-version.js && git diff --exit-code -- web/version.js web/sw.js
+      - name: Self-test (plugin pipeline, updates, versions)
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          node scripts/selftest.js
+
+  build:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows-x64, os: windows-latest, script: 'dist:win',       platform: win32,  arch: x64 }
+          - { name: macos-arm64, os: macos-latest,   script: 'dist:mac:arm64', platform: darwin, arch: arm64 }
+          - { name: macos-x64,   os: macos-latest,   script: 'dist:mac:x64',   platform: darwin, arch: x64 }
+          - { name: linux-x64,   os: ubuntu-latest,  script: 'dist:linux',     platform: linux,  arch: x64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: atelier/package-lock.json }
+      - run: npm ci
+      - name: Fetch bundled Python + FFmpeg
+        run: node scripts/fetch-runtime.js --platform ${{ matrix.platform }} --arch ${{ matrix.arch }}
+        env: { GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+      - name: Build installer
+        run: npm run ${{ matrix.script }} -- --publish never
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: atelier-${{ matrix.name }}
+          if-no-files-found: error
+          path: |
+            atelier/dist/*.exe
+            atelier/dist/*.dmg
+            atelier/dist/*.AppImage
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'atelier-*', merge-multiple: true, path: release }
+      - name: Checksums
+        run: cd release && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release/*
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}

@@ -1,0 +1,14 @@
+{
+  "id": "video-engine",
+  "name": "Video & Audio Engine",
+  "version": "1.0.0",
+  "category": "video",
+  "description": "Cut, join, reframe, caption, overlay, clean up audio, normalise loudness, export for platforms and verify the result. 41 FFmpeg-backed tools that run entirely on your computer.",
+  "command": { "python": "engine/mcp/server.py" },
+  "env": { "FFMPEG_SKILL_MCP_FULL": "1" },
+  "needsFFmpeg": true,
+  "permissions": ["reads and writes the files you choose", "runs FFmpeg locally", "no network access"],
+  "agentTools": ["probe", "cut", "fit", "audio", "loudness", "silence", "caption", "graphics", "export", "check", "look", "render"],
+  "license": "MIT",
+  "attribution": "Derived from ffmpeg-skill, Copyright (c) 2026 kajisho5, MIT License. See LICENSE.upstream-MIT."
+}

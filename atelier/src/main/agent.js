@@ -1,0 +1,93 @@
+'use strict';
+// A small tool-using agent. Skills = plugin tools + the plugin's own usage guidance.
+// Uses the user's own Anthropic API key; nothing is sent anywhere else.
+
+const MAX_STEPS = 14;
+
+function cleanSchema(s) {
+  const props = {};
+  for (const [k, v] of Object.entries((s && s.properties) || {})) {
+    const o = { type: v.type || 'string' };
+    if (v.description) o.description = String(v.description).replace(/^\(positional \d+\)/, 'Positional argument.').slice(0, 400);
+    if (v.enum) o.enum = v.enum;
+    if (o.type === 'array') o.items = v.items && v.items.type ? { type: v.items.type } : { type: 'string' };
+    props[k] = o;
+  }
+  const pos = (s && s.positional) || Object.entries((s && s.properties) || {}).map(([k, v]) => [k, /^\(positional (\d+)/.exec(v.description || '')]).filter((x) => x[1]).sort((a, b) => a[1][1] - b[1][1]).map((x) => x[0]);
+  return {
+    type: 'object', properties: props, required: (s && s.required) || pos,
+    description: pos.length ? `Positional arguments: ${pos.join(', ')}` : undefined,
+  };
+}
+
+class Agent {
+  constructor({ plugins, settings }) { this.plugins = plugins; this.settings = settings; this.history = []; this.abort = null; }
+
+  reset() { this.history = []; }
+  cancel() { this.abort && this.abort.abort(); }
+
+  async _buildTools() {
+    const tools = [], route = new Map(), guides = [];
+    for (const p of this.plugins.list().filter((x) => x.enabled)) {
+      let all; try { all = await this.plugins.tools(p.id); } catch (e) { guides.push(`(${p.name} is unavailable: ${e.message})`); continue; }
+      const allow = p.agentTools ? new Set(p.agentTools) : null;
+      const g = this.plugins.clients.get(p.id)?.instructions; if (g) guides.push(`## ${p.name}\n${g}`);
+      for (const t of all) {
+        if (allow && !allow.has(t.name)) continue;
+        const name = `${p.id}__${t.name}`.slice(0, 64);
+        route.set(name, { plugin: p.id, tool: t.name });
+        tools.push({ name, description: (t.description || '').slice(0, 1000), input_schema: cleanSchema(t.inputSchema) });
+      }
+    }
+    return { tools, route, guides };
+  }
+
+  async send(text, emit) {
+    const key = this.settings.getApiKey();
+    if (!key) throw new Error('Add your API key in Settings → Assistant first.');
+    const cfg = this.settings.get();
+    const { tools, route, guides } = await this._buildTools();
+    const system = [
+      'You are Atelier, a careful creative-production assistant inside a desktop app.',
+      'You act only through the tools provided. Work on the user\'s files in place of nothing: never overwrite originals, write new files next to the source (or in the output folder if given).',
+      'Plan from real data (probe first), run, then verify the result and report what you produced in plain language.',
+      cfg.outputDir ? `Preferred output folder: ${cfg.outputDir}` : '',
+      guides.length ? `\nTool guidance from installed plugins:\n${guides.join('\n\n')}` : '',
+    ].filter(Boolean).join('\n');
+
+    this.history.push({ role: 'user', content: text });
+    this.abort = new AbortController();
+    for (let step = 0; step < MAX_STEPS; step++) {
+      const res = await fetch(`${cfg.apiBase.replace(/\/$/, '')}/v1/messages`, {
+        method: 'POST', signal: this.abort.signal,
+        headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({ model: cfg.model, max_tokens: 4096, system, tools, messages: this.history }),
+      });
+      if (!res.ok) { this.history.pop(); throw new Error(`API error ${res.status}: ${(await res.text()).slice(0, 300)}`); }
+      const msg = await res.json();
+      this.history.push({ role: 'assistant', content: msg.content });
+      const uses = [];
+      for (const b of msg.content) {
+        if (b.type === 'text' && b.text) emit({ type: 'text', text: b.text });
+        if (b.type === 'tool_use') uses.push(b);
+      }
+      if (msg.stop_reason !== 'tool_use' || !uses.length) { emit({ type: 'done' }); return; }
+      const results = [];
+      for (const u of uses) {
+        const r = route.get(u.name);
+        emit({ type: 'tool', id: u.id, name: u.name, input: u.input });
+        let out, isErr = false;
+        try {
+          if (!r) throw new Error('Unknown tool');
+          const res2 = await this.plugins.call(r.plugin, r.tool, u.input);
+          out = res2.text.slice(0, 12000); isErr = res2.isError;
+        } catch (e) { out = e.message; isErr = true; }
+        emit({ type: 'result', id: u.id, ok: !isErr, text: out.slice(0, 1500) });
+        results.push({ type: 'tool_result', tool_use_id: u.id, content: out, is_error: isErr });
+      }
+      this.history.push({ role: 'user', content: results });
+    }
+    emit({ type: 'text', text: '(Stopped: step limit reached.)' }); emit({ type: 'done' });
+  }
+}
+module.exports = { Agent };

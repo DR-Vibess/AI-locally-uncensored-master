@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en" data-theme="midnight">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Atelier Web (Lite)</title>
+<meta name="description" content="Trim, convert, make GIFs and extract audio right in your browser. Your files never leave your device.">
+<meta name="theme-color" content="#0e1118">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Atelier">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="styles.css">
+<style>
+  body{overflow:auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  .wrap1{max-width:760px;margin:0 auto;padding:30px 20px}
+  .foot{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;margin-top:8px;font-size:13px}
+  .foot a{color:inherit}
+  @media (max-width:600px){.wrap1{padding:18px 14px}h1{font-size:20px}.row{flex-wrap:wrap}.btn{min-height:44px}}
+</style>
+</head>
+<body>
+<div class="wrap1 stack">
+  <div class="row"><span class="logo">A</span><div style="flex:1;min-width:200px"><h1>Atelier Web <span class="chip warn">Lite · experimental</span></h1><div class="muted">Runs in your browser. Your files never leave your device. For the full toolset, install the desktop app.</div></div>
+    <select id="theme" aria-label="Theme" style="width:auto"></select></div>
+  <div class="card stack">
+    <div class="drop" id="drop"><span class="path" id="fname">Drop a video or audio file, or choose…</span><button class="btn ghost sm" id="pick">Choose</button><input type="file" id="file" hidden accept="video/*,audio/*"></div>
+    <label class="field"><span class="l">Action</span>
+      <select id="action">
+        <option value="trim">Trim</option><option value="mp4">Convert to MP4 (H.264)</option><option value="webm">Convert to WebM</option>
+        <option value="gif">Make a GIF</option><option value="mp3">Extract audio (MP3)</option><option value="resize">Resize</option><option value="mute">Remove audio</option>
+      </select></label>
+    <div class="form" id="opts"></div>
+    <div class="row"><button class="btn" id="run" disabled>Run</button><span id="status" class="muted" role="status"></span></div>
+    <progress id="prog" value="0" max="1" style="width:100%;display:none"></progress>
+  </div>
+  <div id="result" class="card" style="display:none"><h2>Result</h2><video id="vid" controls playsinline style="width:100%;border-radius:12px"></video><div class="row" style="margin-top:12px"><a class="btn" id="dl">Download</a></div></div>
+
+  <div class="card stack" id="installCard">
+    <h2>Get Atelier everywhere</h2>
+    <div class="row"><button class="btn" id="installBtn" style="display:none">Install this web app</button><span class="muted" id="installHint"></span></div>
+    <div class="muted">Want every tool (41 of them), the AI assistant and plugins? <a id="releasesLink" href="https://github.com/DR-Vibess/AI-locally-uncensored-master/releases" target="_blank" rel="noopener">Download the desktop app</a> for Windows, macOS or Linux.</div>
+  </div>
+  <div class="foot muted"><span>Atelier Web <span id="ver"></span></span><span><a href="privacy.html">Privacy &amp; cookies</a> · <a href="https://github.com/DR-Vibess/AI-locally-uncensored-master" target="_blank" rel="noopener">Source</a></span></div>
+</div>
+<noscript><div class="wrap1">Atelier Web needs JavaScript to run.</div></noscript>
+<script src="version.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/umd/index.js"></script>
+<script src="app.js"></script>
+</body></html>

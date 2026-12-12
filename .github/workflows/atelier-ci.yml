@@ -1,0 +1,16 @@
+name: Atelier - tests
+on:
+  push: { branches: [main], paths: ['atelier/**'] }
+  pull_request: { paths: ['atelier/**'] }
+permissions: { contents: read }
+defaults: { run: { working-directory: atelier } }
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: atelier/package-lock.json }
+      - run: npm ci --ignore-scripts
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: node scripts/selftest.js

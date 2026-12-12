@@ -60,6 +60,29 @@ Download the newer installer and install over the top. Your settings and plugins
 - Windows: *Settings → Apps → Atelier → Uninstall*. macOS: drag the app to the Bin. Linux: delete the AppImage.
 - Settings and installed plugins live in: Windows `%APPDATA%\Atelier`, macOS `~/Library/Application Support/Atelier`, Linux `~/.config/Atelier`. Delete that folder to remove them.
 
+## Optional: run SnapOtter with Docker
+
+[SnapOtter](https://hub.docker.com/r/snapotter/snapotter) is a separate, open-source, self-hosted file toolkit (PDF, image, video and audio) by snapotter-hq. It is **not part of Atelier**, but it runs happily alongside it for heavier jobs. You need [Docker](https://docs.docker.com/get-docker/) installed.
+
+```bash
+docker run -d --name SnapOtter -p 1349:1349 -v SnapOtter-data:/data snapotter/snapotter:latest
+```
+
+Then open **http://localhost:1349** and sign in with `admin` / `admin`. You will be asked to change the password on first login.
+
+| Task | Command |
+|---|---|
+| Stop | `docker stop SnapOtter` |
+| Start again | `docker start SnapOtter` |
+| Update to the newest version | `docker pull snapotter/snapotter:latest && docker rm -f SnapOtter`, then run the `docker run` command above again. Your files and settings live in the `SnapOtter-data` volume and are kept. |
+| Remove the app (keeps your data) | `docker rm -f SnapOtter` |
+| Remove the app **and** its data | `docker rm -f SnapOtter && docker volume rm SnapOtter-data` |
+
+Notes:
+- If you run it on a server rather than your own computer, change the default password straight away and put it behind HTTPS (a reverse proxy) before exposing port 1349 to the internet.
+- Docker is for computers and servers. It will not run on a phone. Use the Atelier web version on mobile.
+- Full options (Docker Compose for production, GPU use, pinning versions) are on the [Docker Hub page](https://hub.docker.com/r/snapotter/snapotter).
+
 ## Troubleshooting
 | Symptom | Fix |
 |---|---|

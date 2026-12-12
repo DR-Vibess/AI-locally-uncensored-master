@@ -63,6 +63,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     permissions: { contents: write }
+    defaults: { run: { working-directory: . } }   # this job has no checkout, so don't inherit atelier/
     steps:
       - uses: actions/download-artifact@v4
         with: { pattern: 'atelier-*', merge-multiple: true, path: release }

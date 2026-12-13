@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('atelier', {
     onEvent: (cb) => { const f = (_e, ev) => cb(ev); ipcRenderer.on('agent:event', f); return () => ipcRenderer.removeListener('agent:event', f); } },
   dialog: { open: inv('dialog:open'), save: inv('dialog:save') },
   shell: { reveal: inv('shell:reveal'), open: inv('shell:open'), external: inv('shell:external'), releases: inv('shell:releases') },
+  caveman: { status: inv('caveman:status'), install: inv('caveman:install'), start: inv('caveman:start'), stop: inv('caveman:stop'), stats: inv('caveman:stats'), forget: inv('caveman:forget'),
+    onLog: (cb) => { const f = (_e, ev) => cb(ev); ipcRenderer.on('caveman:event', f); return () => ipcRenderer.removeListener('caveman:event', f); } },
   app: { version: inv('app:version'), checkUpdate: inv('update:check') },
   pathForFile: (f) => webUtils.getPathForFile(f),
 });

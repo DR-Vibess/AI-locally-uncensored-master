@@ -13,6 +13,7 @@ Network use happens only when you start it:
 - **Check for updates:** when you press the button, Atelier asks the GitHub Releases API for the newest version number. No identifiers are sent (GitHub sees your IP address, as with any request).
 - **API key** is encrypted with your operating system's secure storage and never written in plain text.
 - Plugins you install can do what their listed permissions say. Install only plugins you trust.
+- **Token saver (optional, off by default):** only if you turn it on in Settings. Atelier then (1) runs the third-party Caveman tool from npm using Node.js on your computer, (2) downloads its signed program files (about 210 MB) from GitHub, and (3) runs a local proxy on `127.0.0.1` that your Assistant requests pass through before going on to the Anthropic API. The proxy can see your prompts and API key, but only on your computer; it forwards to the standard Anthropic address. Caveman's usage telemetry is **switched off** by Atelier unless you tick the opt-in box. Caveman has optional cloud features (accounts, dashboards); Atelier does not use them. Caveman keeps its own local data in the app's `caveman` folder (Settings → Token saver → Remove deletes it).
 - Local files: settings and plugins are stored in your user profile folder (see `docs/INSTALL.md`).
 
 ## Web version (Lite)

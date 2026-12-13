@@ -1,0 +1,20 @@
+{
+  "id": "caveman",
+  "name": "Caveman Token Saver",
+  "version": "1.0.0",
+  "category": "tokens",
+  "description": "Optional. Lets the Assistant check whether the Caveman token saver is running and report how many tokens it saved. Set it up in Settings → Token saver (off by default).",
+  "command": { "node": "server.js" },
+  "env": { "CAVEMAN_HOME": "${userData}/caveman" },
+  "defaultEnabled": false,
+  "needsFFmpeg": false,
+  "permissions": [
+    "read-only: checks status and runs `caveman stats` through Node.js npx",
+    "the Token saver set-up (Settings) downloads Caveman from npm and its signed binaries from GitHub",
+    "runs a local proxy on 127.0.0.1 only while the Token saver is on",
+    "no telemetry to Caveman unless you opt in"
+  ],
+  "agentTools": ["status", "stats"],
+  "license": "MIT",
+  "attribution": "Wraps the third-party Caveman CLI (© Julius Brussee; CLI Apache-2.0, runtime binaries BSL-1.1). Nothing from Caveman is bundled with Atelier; it is downloaded only when you set it up."
+}

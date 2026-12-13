@@ -16,7 +16,9 @@ class PluginManager {
     fs.mkdirSync(userDir, { recursive: true });
   }
 
-  _state() { try { return JSON.parse(fs.readFileSync(this.stateFile, 'utf8')); } catch { return { disabled: [] }; } }
+  _state() { try { const j = JSON.parse(fs.readFileSync(this.stateFile, 'utf8')); return { disabled: [], enabled: [], ...j }; } catch { return { disabled: [], enabled: [] }; } }
+  // Plugins that declare "defaultEnabled": false stay off until the user (or a Settings screen) turns them on.
+  _isEnabled(p, st = this._state()) { return p.defaultEnabled === false ? st.enabled.includes(p.id) : !st.disabled.includes(p.id); }
   _saveState(s) { fs.writeFileSync(this.stateFile, JSON.stringify(s, null, 2)); }
 
   _scan(dir, origin) {
@@ -35,12 +37,12 @@ class PluginManager {
   }
 
   list() {
-    const disabled = new Set(this._state().disabled);
+    const st = this._state();
     const byId = new Map();
     for (const p of [...this._scan(this.bundledDir, 'bundled'), ...this._scan(this.userDir, 'installed')]) byId.set(p.id, p);
     return [...byId.values()].map((p) => ({
       id: p.id, name: p.name, version: p.version, category: p.category, description: p.description,
-      origin: p.origin, enabled: !disabled.has(p.id), license: p.license, attribution: p.attribution,
+      origin: p.origin, enabled: this._isEnabled(p, st), license: p.license, attribution: p.attribution,
       agentTools: p.agentTools || null, permissions: p.permissions || [],
     }));
   }
@@ -55,7 +57,8 @@ class PluginManager {
     if (this.clients.has(id)) return this.clients.get(id);
     const p = this._get(id), rt = runtime.detect(this.resourcesPath);
     const c = p.command || {};
-    const env = { ...(p.env || {}) };
+    const ud = path.dirname(this.stateFile);
+    const env = Object.fromEntries(Object.entries(p.env || {}).map(([k, v]) => [k, String(v).replace(/\$\{userData\}/g, ud)]));
     let command, args;
     if (c.python) {
       if (!rt._py) throw new Error('Python runtime not found. Reinstall Atelier, or open Settings → Environment.');
@@ -79,8 +82,7 @@ class PluginManager {
   }
 
   async call(id, tool, args) {
-    const dis = new Set(this._state().disabled);
-    if (dis.has(id)) throw new Error('Plugin is disabled');
+    if (!this._isEnabled(this._get(id))) throw new Error('Plugin is disabled');
     const r = await this._client(id).callTool(tool, args);
     const text = (r.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('\n');
     let json = null; try { json = JSON.parse(text); } catch {}
@@ -88,9 +90,10 @@ class PluginManager {
   }
 
   setEnabled(id, on) {
-    const s = this._state(); const set = new Set(s.disabled);
-    on ? set.delete(id) : set.add(id);
-    this._saveState({ ...s, disabled: [...set] });
+    const s = this._state(), p = this._get(id);
+    const dis = new Set(s.disabled), en = new Set(s.enabled);
+    if (p.defaultEnabled === false) { on ? en.add(id) : en.delete(id); } else { on ? dis.delete(id) : dis.add(id); }
+    this._saveState({ ...s, disabled: [...dis], enabled: [...en] });
     if (!on) this._drop(id);
   }
 

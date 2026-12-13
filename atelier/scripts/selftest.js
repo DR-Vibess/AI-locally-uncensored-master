@@ -47,5 +47,62 @@ const { PluginManager } = require('../src/main/plugins');
 
   // web build and desktop must report the same version
   const wv = fs.readFileSync(path.join(__dirname, '..', 'web', 'version.js'), 'utf8'); assert(wv.includes("'" + ver + "'"), 'run npm run sync-version'); console.log('✓ web version matches desktop');
+
+  // ───────── Brief mode, Token saver routing, Caveman plugin (no network, no downloads) ─────────
+  {
+    const net = require('net'), { spawn } = require('child_process');
+    const { Agent, BRIEF_STYLE } = require('../src/main/agent');
+    const cv = require('../src/main/caveman');
+
+    // spec / port / mode sanitising (the spec ends up in a spawn argument, so injection must be impossible)
+    assert.strictEqual(cv.sanitize({ spec: 'latest; rm -rf /' }).spec, 'latest'); assert.strictEqual(cv.sanitize({ spec: '$(evil)' }).spec, 'latest');
+    assert.strictEqual(cv.sanitize({ spec: '5.1.0' }).spec, '5.1.0'); assert.strictEqual(cv.sanitize({ spec: '6.0.0-beta.1' }).spec, '6.0.0-beta.1');
+    assert.strictEqual(cv.sanitize({ port: 80 }).port, 18787); assert.strictEqual(cv.sanitize({ port: 'abc' }).port, 18787); assert.strictEqual(cv.sanitize({ port: 9000 }).port, 9000);
+    assert.strictEqual(cv.sanitize({ mode: 'weird' }).mode, 'compress'); assert.strictEqual(cv.sanitize({}).enabled, false); assert.strictEqual(cv.sanitize({}).telemetry, false);
+    assert(cv.nodeOk('v22.13.0') && cv.nodeOk('v24.1.0') && !cv.nodeOk('v22.12.9') && !cv.nodeOk('v20.18.0')); console.log('✓ Token saver settings are sanitised; Node 22.13+ check');
+
+    // route decision: only when on + running + standard API address
+    const cm = new cv.Caveman({ dir: path.join(tmp, 'cvdir') }); const on = { apiBase: cv.DEFAULT_API, caveman: { enabled: true, port: 18787 } };
+    assert.strictEqual(cm.routeFor(on), null); cm.child = { exitCode: null, pid: 1 };
+    assert.strictEqual(cm.routeFor(on), 'http://127.0.0.1:18787'); assert.strictEqual(cm.routeFor({ ...on, apiBase: 'https://gateway.example.com' }), null);
+    assert.strictEqual(cm.routeFor({ ...on, caveman: { enabled: false } }), null); cm.child = { exitCode: 1 }; assert.strictEqual(cm.routeFor(on), null); cm.child = null;
+    console.log('✓ route only when on, running and using the standard API address');
+
+    // port probe
+    const srv = net.createServer().listen(0, '127.0.0.1'); await new Promise((r) => srv.once('listening', r));
+    assert.strictEqual(await cv.probePort(srv.address().port), true); const pt = srv.address().port; await new Promise((r) => srv.close(r)); assert.strictEqual(await cv.probePort(pt), false); console.log('✓ port probe');
+
+    // Agent: Brief mode + proxy routing with fail-open
+    const mkAgent = (replyStyle, route) => new Agent({
+      plugins: { list: () => [], clients: new Map(), tools: async () => [], call: async () => ({ text: '', isError: false }) },
+      settings: { getApiKey: () => 'k', get: () => ({ model: 'm', apiBase: 'https://api.anthropic.com', outputDir: '', replyStyle }) },
+      caveman: route === undefined ? null : { routeFor: () => route },
+    });
+    const calls = []; const ok = () => ({ ok: true, status: 200, json: async () => ({ content: [{ type: 'text', text: 'hi' }], stop_reason: 'end_turn' }), text: async () => '' });
+    const run = async (a) => { const ev = []; await a.send('hello', (e) => ev.push(e)); return ev; };
+
+    global.fetch = async (url, init) => { calls.push({ url, body: JSON.parse(init.body) }); return ok(); };
+    await run(mkAgent('brief')); assert(calls[0].body.system.includes(BRIEF_STYLE)); assert(/BRIEF/.test(calls[0].body.system));
+    calls.length = 0; await run(mkAgent('normal')); assert(!/BRIEF/.test(calls[0].body.system)); console.log('✓ Brief mode adds the style rule only when on');
+    assert(/never skip a step/i.test(BRIEF_STYLE) && /exact and complete/.test(BRIEF_STYLE)); console.log('✓ Brief mode keeps checks, paths and warnings intact');
+
+    calls.length = 0; await run(mkAgent('normal', 'http://127.0.0.1:18787')); assert(calls[0].url === 'http://127.0.0.1:18787/v1/messages'); console.log('✓ Assistant uses the proxy when the Token saver is on');
+
+    calls.length = 0; global.fetch = async (url, init) => { calls.push(url); if (url.startsWith('http://127')) throw new TypeError('fetch failed'); return ok(); };
+    const ev = await run(mkAgent('normal', 'http://127.0.0.1:18787'));
+    assert.deepStrictEqual(calls, ['http://127.0.0.1:18787/v1/messages', 'https://api.anthropic.com/v1/messages']); assert(ev.some((e) => e.type === 'text' && /sent directly/.test(e.text))); console.log('✓ proxy down: falls back to the direct API');
+
+    calls.length = 0; global.fetch = async (url) => { calls.push(url); return { ok: false, status: 500, text: async () => 'boom' }; };
+    await assert.rejects(run(mkAgent('normal', 'http://127.0.0.1:18787')), /API error 500/); assert.strictEqual(calls.length, 1); console.log('✓ a real HTTP error from the proxy is reported, not silently retried');
+    global.fetch = realFetch;
+
+    // opt-in plugin: starts disabled, ${userData} placeholder, read-only MCP tools
+    const L2 = pm.list(); const cp = L2.find((p) => p.id === 'caveman'); assert(cp && cp.enabled === false && cp.agentTools.join() === 'status,stats'); console.log('✓ Caveman plugin is listed but off by default');
+    await assert.rejects(pm.call('caveman', 'status', {}), /disabled/);
+    pm.setEnabled('caveman', true); assert(pm.list().find((p) => p.id === 'caveman').enabled); assert(pm._client('caveman').spec.env.CAVEMAN_HOME === path.join(tmp, 'caveman')); console.log('✓ plugin enables on request; CAVEMAN_HOME resolved to the app data folder');
+    const st = await pm.call('caveman', 'status', {}); const sj = JSON.parse(st.text); assert.strictEqual(sj.installed, false); assert.strictEqual(sj.proxyRunning, false); assert.strictEqual(sj.telemetry, 'off'); console.log('✓ plugin status tool works over MCP:', st.text);
+    const tl = await pm.tools('caveman'); assert.deepStrictEqual(tl.map((t) => t.name).sort(), ['stats', 'status']); const nostats = await pm.call('caveman', 'stats', {}); assert(/not set up/i.test(nostats.text)); console.log('✓ plugin exposes only read-only tools (no install/start/stop for the model)');
+    pm.setEnabled('caveman', false); assert(!pm.list().find((p) => p.id === 'caveman').enabled);
+  }
   pm.shutdown(); console.log('\nALL PASSED');
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });

@@ -8,6 +8,8 @@ const DEFAULTS = {
   apiBase: 'https://api.anthropic.com',
   registryUrl: '',
   outputDir: '',
+  replyStyle: 'normal',          // 'normal' | 'brief'
+  caveman: {},                    // optional Token saver; sanitised in main.js (see caveman.js)
 };
 
 class Settings {

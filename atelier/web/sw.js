@@ -2,7 +2,7 @@
 // Service worker: makes the app installable and lets it start offline.
 // - App files: network first (so updates show up), falling back to the cached copy when offline.
 // - FFmpeg engine from jsDelivr (~30 MB, version-pinned URLs): cached after the first download, so later runs are offline.
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 const SHELL = 'atelier-shell-' + VERSION, ENGINE = 'atelier-engine-v1';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'version.js', 'manifest.webmanifest', 'privacy.html',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];

@@ -18,6 +18,8 @@ A plugin is a folder (zipped for distribution) with a `plugin.json` and an MCP s
 }
 ```
 
+Optional manifest fields: `"defaultEnabled": false` keeps the plugin off until the user (or a Settings screen) turns it on, and `${userData}` inside an `env` value is replaced with Atelier's per-user data folder.
+
 The server must implement MCP over stdio (newline-delimited JSON-RPC 2.0): `initialize`, `tools/list`, `tools/call`.
 The `instructions` string returned by `initialize` is given to the Assistant as usage guidance.
 Mark positional arguments with the description prefix `(positional 1)`, `(positional 2)` so Studio shows file pickers.

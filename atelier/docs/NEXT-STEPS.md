@@ -59,6 +59,12 @@ For in-app *Browse & install*, host a `registry.json` (see `docs/PLUGIN-GUIDE.md
 - The installers are large (~700 MB unpacked) because a full GPL FFmpeg is included. A smaller FFmpeg build would shrink them.
 - macOS FFmpeg comes from `evermeet.cx` (third party, Intel build). For a commercial release, consider building or hosting your own.
 
+## 9b. The Token saver (Caveman) before you ship it widely
+- It is **opt-in and off by default**, and the default version is `latest` (what you asked for). `latest` runs whatever Caveman publishes next on every user's computer. For a more cautious release, change `DEFAULTS.spec` in `src/main/caveman.js` to an exact version (for example `5.1.0`); users can still choose `latest` in Settings.
+- Caveman's runtime programs are under their own terms (BSL-1.1 per its README). Atelier downloads them only on the user's request and bundles none of it, but read their licence if you sell Atelier.
+- Needs Node.js 22.13+ on the user's computer (Atelier's built-in Node is older). The card says so and disables the button when Node is missing.
+- I verified it end to end on Linux with the real tool (set up, start, request routed through the proxy, stats, clean stop). Not yet tested: Windows and macOS, and a real API key (so real token savings are unmeasured).
+
 ## 10. Ideas to improve it further
 1. Code signing + auto-update (`electron-updater`) so users don't re-download manually.
 2. A smaller FFmpeg build; more web tools (crop, speed, captions).

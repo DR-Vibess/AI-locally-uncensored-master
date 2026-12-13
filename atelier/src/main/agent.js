@@ -4,6 +4,16 @@
 
 const MAX_STEPS = 14;
 
+// "Brief mode": fewer output tokens. Shortens the wording only, never the work or the safety checks.
+const BRIEF_STYLE = [
+  'Reply style: BRIEF.',
+  'Use short, plain sentences. No greetings, no restating the question, no filler, no recap of what you just did.',
+  'Lead with the result or the next action. Fragments and short lists are fine when clearer.',
+  'Keep file paths, numbers, commands, warnings and error messages exact and complete.',
+  'If something is risky, ambiguous or failed, explain it fully instead of shortening it.',
+  'Brevity applies to wording only: still probe first, still verify results, never skip a step to save words.',
+].join(' ');
+
 function cleanSchema(s) {
   const props = {};
   for (const [k, v] of Object.entries((s && s.properties) || {})) {
@@ -21,7 +31,7 @@ function cleanSchema(s) {
 }
 
 class Agent {
-  constructor({ plugins, settings }) { this.plugins = plugins; this.settings = settings; this.history = []; this.abort = null; }
+  constructor({ plugins, settings, caveman }) { this.plugins = plugins; this.settings = settings; this.caveman = caveman || null; this.history = []; this.abort = null; }
 
   reset() { this.history = []; }
   cancel() { this.abort && this.abort.abort(); }
@@ -42,6 +52,24 @@ class Agent {
     return { tools, route, guides };
   }
 
+  // One API call. If the Token saver (local proxy) is on but does not answer, fall back to the direct API so the
+  // Assistant never breaks because of an optional extra. HTTP errors from the proxy are real answers and are NOT retried.
+  async _post(cfg, key, body, emit) {
+    const call = (base) => fetch(`${base.replace(/\/$/, '')}/v1/messages`, {
+      method: 'POST', signal: this.abort.signal,
+      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' }, body,
+    });
+    const via = this.caveman ? this.caveman.routeFor(cfg) : null;
+    if (via) {
+      try { return await call(via); }
+      catch (e) {
+        if (e && e.name === 'AbortError') throw e;
+        if (!this._warned) { this._warned = true; emit({ type: 'text', text: '(Token saver did not respond, so this was sent directly.)' }); }
+      }
+    }
+    return call(cfg.apiBase);
+  }
+
   async send(text, emit) {
     const key = this.settings.getApiKey();
     if (!key) throw new Error('Add your API key in Settings → Assistant first.');
@@ -52,17 +80,14 @@ class Agent {
       'You act only through the tools provided. Work on the user\'s files in place of nothing: never overwrite originals, write new files next to the source (or in the output folder if given).',
       'Plan from real data (probe first), run, then verify the result and report what you produced in plain language.',
       cfg.outputDir ? `Preferred output folder: ${cfg.outputDir}` : '',
+      cfg.replyStyle === 'brief' ? BRIEF_STYLE : '',
       guides.length ? `\nTool guidance from installed plugins:\n${guides.join('\n\n')}` : '',
     ].filter(Boolean).join('\n');
 
     this.history.push({ role: 'user', content: text });
-    this.abort = new AbortController();
+    this.abort = new AbortController(); this._warned = false;
     for (let step = 0; step < MAX_STEPS; step++) {
-      const res = await fetch(`${cfg.apiBase.replace(/\/$/, '')}/v1/messages`, {
-        method: 'POST', signal: this.abort.signal,
-        headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model: cfg.model, max_tokens: 4096, system, tools, messages: this.history }),
-      });
+      const res = await this._post(cfg, key, JSON.stringify({ model: cfg.model, max_tokens: 4096, system, tools, messages: this.history }), emit);
       if (!res.ok) { this.history.pop(); throw new Error(`API error ${res.status}: ${(await res.text()).slice(0, 300)}`); }
       const msg = await res.json();
       this.history.push({ role: 'assistant', content: msg.content });
@@ -90,4 +115,4 @@ class Agent {
     emit({ type: 'text', text: '(Stopped: step limit reached.)' }); emit({ type: 'done' });
   }
 }
-module.exports = { Agent };
+module.exports = { Agent, BRIEF_STYLE };

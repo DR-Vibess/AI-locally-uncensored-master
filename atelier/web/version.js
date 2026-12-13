@@ -1,1 +1,1 @@
-window.ATELIER_VERSION = '0.1.0';
+window.ATELIER_VERSION = '0.2.0';

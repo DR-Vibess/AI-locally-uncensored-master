@@ -53,6 +53,11 @@ Limits: Lite tools only (trim, convert, GIF, audio extract, resize, mute), files
 - **Assistant:** needs your own Anthropic API key (Settings → Assistant). The key is stored encrypted by your operating system.
 - **Settings → About:** shows your version and a *Check for updates* button. It contacts GitHub only when you press it.
 
+## Optional: Brief mode and Token saver (Assistant)
+- **Brief mode:** press **Brief: off** at the top of the Assistant (or Settings → Reply style) for short replies and fewer output tokens.
+- **Token saver:** Settings → Token saver → *Set up and turn on*. It uses a free third-party tool (Caveman) to send fewer input tokens to Claude. You need **Node.js 22.13+** installed on your computer (nodejs.org); the first set-up downloads about 210 MB. It is off by default, nothing is sent to Caveman unless you opt in, and if it ever fails the Assistant simply goes direct. *Show savings* gives local estimates. *Remove* deletes everything it downloaded.
+  - Port in use? Change the port in the same card. Behind a custom API address (gateway)? The Token saver only routes the standard Anthropic address.
+
 ## Updating
 Download the newer installer and install over the top. Your settings and plugins are kept.
 

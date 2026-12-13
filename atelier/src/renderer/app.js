@@ -157,9 +157,15 @@ function viewAssistant() {
     try { await api(A.agent.send(t)); } catch { state.busy = false; send.disabled = false; }
   }
   send.onclick = go1;
+  const isBrief = () => state.settings && state.settings.replyStyle === 'brief';
+  const briefBtn = h('button', { class: 'btn ghost sm', title: 'Brief mode: shorter replies, fewer output tokens' }, '');
+  const paintBrief = () => { briefBtn.textContent = isBrief() ? 'Brief: on' : 'Brief: off'; briefBtn.classList.toggle('ok', isBrief()); };
+  briefBtn.onclick = async () => { state.settings = await api(A.settings.set({ replyStyle: isBrief() ? 'normal' : 'brief' })); paintBrief(); toast(isBrief() ? 'Brief mode on: replies will be shorter.' : 'Brief mode off.', 'ok'); };
+  paintBrief();
   ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go1(); } });
   $main.replaceChildren(h('div', { class: 'chat' },
     h('div', { class: 'pad', style: 'padding-bottom:0' }, h('div', { class: 'row' }, h('h1', { style: 'flex:1' }, 'Assistant'),
+      briefBtn,
       h('button', { class: 'btn ghost sm', onclick: async () => { await api(A.agent.reset()); state.chat = []; viewAssistant(); } }, 'New chat')),
       h('p', { class: 'sub' }, 'Uses your own API key and the tools from your enabled plugins.')),
     msgs, h('div', { class: 'composer' }, h('div', { class: 'box' }, ta, send))));
@@ -215,6 +221,7 @@ async function viewSettings() {
   state.settings = await api(A.settings.get());
   const env = await api(A.env.detect()), s = state.settings, ver = await api(A.app.version());
   const key = h('input', { type: 'password', placeholder: s.hasApiKey ? '•••••••• (saved)' : 'sk-ant-…' });
+  const replyStyle = h('select', {}, h('option', { value: 'normal', selected: s.replyStyle !== 'brief' }, 'Normal'), h('option', { value: 'brief', selected: s.replyStyle === 'brief' }, 'Brief (fewer tokens)'));
   const model = h('input', { type: 'text', value: s.model }), outDir = h('input', { type: 'text', value: s.outputDir, placeholder: 'Same folder as the source file' });
   const chip = (ok, label, src) => h('span', { class: 'chip ' + (ok ? 'ok' : 'bad') }, (ok ? '● ' : '○ ') + label + (ok ? ' (' + src + ')' : ' missing'));
   $main.replaceChildren(h('div', { class: 'scroll pad' }, h('div', { class: 'stack', style: 'max-width:820px' },
@@ -225,8 +232,10 @@ async function viewSettings() {
     h('div', { class: 'card stack' }, h('h2', {}, 'Assistant'),
       h('label', { class: 'field' }, h('span', { class: 'l' }, 'API key'), key, h('span', { class: 'help' }, 'Stored encrypted on this computer and sent only to the API address below.')),
       h('label', { class: 'field' }, h('span', { class: 'l' }, 'Model'), model),
-      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: async () => { if (key.value) await api(A.settings.setApiKey(key.value)); await api(A.settings.set({ model: model.value.trim() })); toast('Saved', 'ok'); viewSettings(); } }, 'Save'),
+      h('label', { class: 'field' }, h('span', { class: 'l' }, 'Reply style'), replyStyle, h('span', { class: 'help' }, 'Brief makes the Assistant write short, plain replies (fewer output tokens). It still checks its work and keeps warnings and file paths complete.')),
+      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: async () => { if (key.value) await api(A.settings.setApiKey(key.value)); await api(A.settings.set({ model: model.value.trim(), replyStyle: replyStyle.value })); toast('Saved', 'ok'); viewSettings(); } }, 'Save'),
         s.hasApiKey ? h('button', { class: 'btn ghost', onclick: async () => { await api(A.settings.setApiKey('')); viewSettings(); } }, 'Remove key') : null)),
+    tokenSaverCard(s),
     h('div', { class: 'card stack' }, h('h2', {}, 'Output'),
       h('label', { class: 'field' }, h('span', { class: 'l' }, 'Default output folder'), h('div', { class: 'row' }, outDir,
         h('button', { class: 'btn ghost sm', onclick: async () => { const r = await api(A.dialog.open({ dir: true })); if (r[0]) { outDir.value = r[0]; await api(A.settings.set({ outputDir: r[0] })); } } }, 'Choose'))),
@@ -235,8 +244,55 @@ async function viewSettings() {
       h('div', { class: 'help' }, 'Installed builds include both. If either shows missing, reinstall Atelier.')),
     h('div', { class: 'card stack' }, h('h2', {}, 'About'), h('div', { class: 'row wrap' }, h('span', { class: 'chip' }, 'Version ' + ver), h('span', { class: 'chip', id: 'upd-status' }, '')),
       h('div', { class: 'row wrap' }, h('button', { class: 'btn ghost sm', onclick: checkUpdates }, 'Check for updates'), h('button', { class: 'btn ghost sm', onclick: () => api(A.shell.releases()) }, 'Open releases page')),
-      h('div', { class: 'muted' }, 'Everything runs on your computer. No telemetry, no accounts. The only network traffic is what you start: Assistant requests to your API address, and plugin downloads from a registry you enter.'),
+      h('div', { class: 'muted' }, 'Everything runs on your computer. No telemetry, no accounts. The only network traffic is what you start: Assistant requests to your API address, plugin downloads from a registry you enter, and, only if you turn it on, the optional Token saver.'),
       h('div', { class: 'help' }, 'Open-source notices are in the “licenses” folder next to the app, and in THIRD_PARTY_NOTICES.md.')))));
+}
+
+/* ───────── Token saver (optional, off by default) ───────── */
+const CAVEMAN_NOTICE = 'Set up the Token saver?\n\nThis will:\n• download Caveman, a free third-party tool, from npm, using the Node.js already on this computer\n• download its signed program files (about 210 MB) from GitHub\n• run a small local proxy on this computer (127.0.0.1) that your Assistant requests pass through. It can see your prompts and API key, but only on this computer.\n\nNothing is sent to Caveman unless you tick the usage-stats box. Caveman is separate software with its own licences (its program files are BSL-1.1).\n\nContinue?';
+function tokenSaverCard(s) {
+  const c = s.caveman || {};
+  const spec = h('input', { type: 'text', value: c.spec || 'latest', placeholder: 'latest' });
+  const mode = h('select', {}, h('option', { value: 'compress', selected: c.mode !== 'record' }, 'Compress (saves tokens)'), h('option', { value: 'record', selected: c.mode === 'record' }, 'Measure only (changes nothing)'));
+  const port = h('input', { type: 'number', value: c.port || 18787, min: 1024, max: 65535 });
+  const tele = h('input', { type: 'checkbox', checked: !!c.telemetry });
+  const chips = h('div', { class: 'row wrap' }), log = h('pre', { class: 'out', style: 'display:none;max-height:160px' }), acts = h('div', { class: 'row wrap' });
+  const fields = () => ({ spec: spec.value.trim() || 'latest', mode: mode.value, port: Number(port.value) || 18787, telemetry: tele.checked });
+  const chip = (ok, label) => h('span', { class: 'chip ' + (ok ? 'ok' : 'bad') }, (ok ? '● ' : '○ ') + label);
+  const showLog = (t) => { log.style.display = ''; log.textContent = t; };
+  const stopLog = A.caveman.onLog((ev) => { if (!log.isConnected) return; log.style.display = ''; log.textContent = (log.textContent + '\n' + ev.line).trim().split('\n').slice(-12).join('\n'); });
+  async function run(fn) { acts.querySelectorAll('button').forEach((b) => { b.disabled = true; }); try { await fn(); } catch { /* api() already showed the error */ } await refresh(); }
+  async function setup() {
+    if (!c.consented && !confirm(CAVEMAN_NOTICE)) return;
+    showLog('Working… the first set-up downloads about 210 MB and can take a few minutes.');
+    await api(A.settings.set({ caveman: { ...fields(), consented: true } }));
+    await api(A.caveman.install()); await api(A.caveman.start()); toast('Token saver is on.', 'ok');
+  }
+  async function refresh() {
+    if (!chips.isConnected) return;
+    const st = await api(A.caveman.status()); const cur = (await api(A.settings.get())).caveman || {};
+    chips.replaceChildren(
+      chip(st.node.ok, st.node.found ? `Node.js ${st.node.version}${st.node.ok ? '' : ` (needs ${st.node.needs}+)`}` : `Node.js ${st.node.needs}+ not found`),
+      chip(st.installed, st.installed ? 'Set up' + (st.resolvedVersion ? ' · Caveman ' + st.resolvedVersion : '') : 'Not set up'),
+      chip(st.running, st.running ? `Running on 127.0.0.1:${st.port} · ${st.mode === 'compress' ? 'compressing' : 'measuring'}` : 'Off'));
+    acts.replaceChildren(...[
+      st.running ? h('button', { class: 'btn', onclick: () => run(async () => { await api(A.caveman.stop()); toast('Token saver is off.', 'ok'); }) }, 'Turn off')
+        : h('button', { class: 'btn', disabled: !st.node.ok, onclick: () => run(setup) }, st.installed ? 'Turn on' : 'Set up and turn on'),
+      st.installed ? h('button', { class: 'btn ghost', onclick: () => run(async () => showLog(await api(A.caveman.stats()))) }, 'Show savings') : null,
+      st.installed ? h('button', { class: 'btn ghost', onclick: () => run(async () => { if (confirm('Remove Caveman and its downloaded files from Atelier?')) { await api(A.caveman.forget()); showLog('Removed.'); } }) }, 'Remove') : null].filter(Boolean));
+    if (st.lastError && !st.running) showLog(st.lastError);
+    Object.assign(c, cur);
+  }
+  const card = h('div', { class: 'card stack' }, h('h2', {}, 'Token saver ', h('span', { class: 'chip' }, 'optional · off by default')),
+    h('div', { class: 'muted' }, 'Routes your Assistant’s requests through Caveman, a free third-party tool that compresses what is sent to Claude so it uses fewer input tokens. Savings depend on your chats: short ones save little, long ones with big tool results save more. “Show savings” gives real numbers (estimates, not a bill).'),
+    chips,
+    h('div', { class: 'row' }, h('label', { class: 'field', style: 'flex:1' }, h('span', { class: 'l' }, 'Caveman version'), spec, h('span', { class: 'help' }, '“latest” always runs the newest release. For stability, type an exact version such as 5.1.0.')),
+      h('label', { class: 'field', style: 'flex:1' }, h('span', { class: 'l' }, 'Mode'), mode), h('label', { class: 'field', style: 'width:110px' }, h('span', { class: 'l' }, 'Port'), port)),
+    h('label', { class: 'row', style: 'gap:8px;align-items:center' }, tele, h('span', {}, 'Share anonymous usage stats with Caveman (off by default)')),
+    acts, log,
+    h('div', { class: 'help' }, 'Needs Node.js 22.13 or newer on this computer (nodejs.org). Only used while you have it on; if it ever fails, the Assistant quietly goes direct. Only the standard Anthropic API address is routed through it. Linked to your Assistant API key and model above.'));
+  setTimeout(refresh, 0);
+  return card;
 }
 
 (async function init() {

@@ -1,7 +1,7 @@
 {
   "name": "atelier",
   "productName": "Atelier",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A desktop studio that combines AI agents with installable skills and plugins. First skill: video and audio editing.",
   "main": "src/main/main.js",
   "author": "DR-Vibess",

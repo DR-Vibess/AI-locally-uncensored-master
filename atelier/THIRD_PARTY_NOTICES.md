@@ -12,3 +12,8 @@ Atelier includes or downloads the following. Keep this file with every distribut
 | **ffmpeg.wasm** (`@ffmpeg/*`) | web build only, loaded from a CDN at runtime | MIT wrapper; core contains GPL FFmpeg components | |
 
 This is a practical summary, not legal advice. Have a lawyer review it before commercial release.
+
+## Optional, downloaded on request (not bundled)
+| Component | Where it comes from | Licence |
+|---|---|---|
+| **Caveman** CLI (`@caveman-ai/cli`) and its program files, used by *Settings → Token saver* | npm and GitHub (JuliusBrussee/caveman); downloaded only if you set up the Token saver | CLI: Apache-2.0 as published on npm (© Julius Brussee). Its runtime programs have their own terms (its README describes them as BSL-1.1). Read Caveman's licences before redistributing or using it commercially. Atelier ships none of Caveman's code. |

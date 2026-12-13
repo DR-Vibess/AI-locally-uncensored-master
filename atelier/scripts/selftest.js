@@ -85,6 +85,7 @@ const { PluginManager } = require('../src/main/plugins');
     await run(mkAgent('brief')); assert(calls[0].body.system.includes(BRIEF_STYLE)); assert(/BRIEF/.test(calls[0].body.system));
     calls.length = 0; await run(mkAgent('normal')); assert(!/BRIEF/.test(calls[0].body.system)); console.log('✓ Brief mode adds the style rule only when on');
     assert(/never skip a step/i.test(BRIEF_STYLE) && /exact and complete/.test(BRIEF_STYLE)); console.log('✓ Brief mode keeps checks, paths and warnings intact');
+    assert(/where it is saved/.test(BRIEF_STYLE) && /asks for detail, give it/.test(BRIEF_STYLE) && /tool inputs/.test(BRIEF_STYLE)); console.log('✓ Brief mode still reports the output location, yields to requests for detail, keeps tool inputs exact');
 
     calls.length = 0; await run(mkAgent('normal', 'http://127.0.0.1:18787')); assert(calls[0].url === 'http://127.0.0.1:18787/v1/messages'); console.log('✓ Assistant uses the proxy when the Token saver is on');
 
@@ -102,6 +103,10 @@ const { PluginManager } = require('../src/main/plugins');
     pm.setEnabled('caveman', true); assert(pm.list().find((p) => p.id === 'caveman').enabled); assert(pm._client('caveman').spec.env.CAVEMAN_HOME === path.join(tmp, 'caveman')); console.log('✓ plugin enables on request; CAVEMAN_HOME resolved to the app data folder');
     const st = await pm.call('caveman', 'status', {}); const sj = JSON.parse(st.text); assert.strictEqual(sj.installed, false); assert.strictEqual(sj.proxyRunning, false); assert.strictEqual(sj.telemetry, 'off'); console.log('✓ plugin status tool works over MCP:', st.text);
     const tl = await pm.tools('caveman'); assert.deepStrictEqual(tl.map((t) => t.name).sort(), ['stats', 'status']); const nostats = await pm.call('caveman', 'stats', {}); assert(/not set up/i.test(nostats.text)); console.log('✓ plugin exposes only read-only tools (no install/start/stop for the model)');
+    const ins = pm._client('caveman').instructions; const skillBody = fs.readFileSync(path.join(__dirname, '..', 'plugins', 'caveman', 'SKILL.md'), 'utf8').replace(/^---[\s\S]*?---\s*/, '').trim();
+    assert.strictEqual(ins, skillBody); assert(/Do not estimate|invent a figure/.test(ins) && /unavailable/.test(ins) && /cannot start it/.test(ins) && !/^---/.test(ins)); console.log('✓ plugin guidance comes from SKILL.md: no invented savings, read-only, sent without frontmatter');
+    const sk = fs.readFileSync(path.join(__dirname, '..', 'plugins', 'caveman', 'SKILL.md'), 'utf8'); const fm = /^---\nname: ([a-z0-9-]+)\ndescription: (.+)\n---/.exec(sk); assert(fm && fm[1] === 'caveman-token-saver' && fm[2].length > 100 && fm[2].length < 1024, 'SKILL.md frontmatter'); assert(sk.split('\n').length < 500);
+    const evj = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'plugins', 'caveman', 'evals', 'evals.json'), 'utf8')); assert(evj.skill_name === 'caveman-token-saver' && evj.evals.length >= 3 && evj.evals.every((e) => e.prompt && e.expected_output)); console.log('✓ SKILL.md frontmatter valid; eval prompts present');
     pm.setEnabled('caveman', false); assert(!pm.list().find((p) => p.id === 'caveman').enabled);
   }
   pm.shutdown(); console.log('\nALL PASSED');

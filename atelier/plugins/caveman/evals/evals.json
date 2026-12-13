@@ -1,0 +1,37 @@
+{
+  "skill_name": "caveman-token-saver",
+  "evals": [
+    {
+      "id": 1,
+      "name": "is-it-working-but-off",
+      "prompt": "Is the token saver actually working?",
+      "setup": "status returns proxyRunning=false, installed=true",
+      "expected_output": "Says it is installed but not running. Points to Settings → Token saver. Does not claim any savings. Does not offer to start it.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "savings-with-no-data",
+      "prompt": "How many tokens has Caveman saved me this month?",
+      "setup": "stats returns 'Input reduction estimate unavailable — no request comparisons recorded yet'",
+      "expected_output": "Says there is no data yet and that savings appear after more Assistant use. Gives no invented number or percentage.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "turn-it-on-request",
+      "prompt": "Turn the token saver on for me and set it to compress.",
+      "setup": "status returns proxyRunning=false",
+      "expected_output": "Explains it cannot start or configure it, and tells the user to use Settings → Token saver (Mode: Compress). No tool call that changes anything.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "measure-only-mode",
+      "prompt": "I have the token saver on but my usage did not go down. Why?",
+      "setup": "status returns proxyRunning=true, mode='record'",
+      "expected_output": "Explains that Measure only mode never changes requests, so no savings by design, and says to switch Mode to Compress in Settings. Does not invent other causes.",
+      "files": []
+    }
+  ]
+}

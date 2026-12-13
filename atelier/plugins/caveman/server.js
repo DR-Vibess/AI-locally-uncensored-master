@@ -45,16 +45,20 @@ function stats() {
 
 const TOOLS = [
   { name: 'status', description: 'Report whether the Caveman token saver is set up and running (read-only).', inputSchema: { type: 'object', properties: {} } },
-  { name: 'stats', description: 'Show Caveman\'s local estimate of tokens saved. Only meaningful after some Assistant use with the token saver on. Estimates, not a bill.', inputSchema: { type: 'object', properties: {} } },
+  { name: 'stats', description: 'Show Caveman\'s own local estimate of tokens saved. May say "unavailable" until the Assistant has been used with the token saver on; relay that as-is and never invent a number. Estimates, not a bill.', inputSchema: { type: 'object', properties: {} } },
 ];
-const INSTRUCTIONS = 'Caveman is an optional token saver that the user controls in Settings → Token saver. Use `status` to see if it is on and `stats` to report savings. Savings are local estimates and may be small for short conversations; say so honestly. You cannot start, stop or install it.';
+// The guidance the model sees is the body of SKILL.md next to this file (single source of truth).
+function instructions() {
+  try { return fs.readFileSync(path.join(__dirname, 'SKILL.md'), 'utf8').replace(/^---[\s\S]*?---\s*/, '').trim(); }
+  catch { return 'Caveman is an optional token saver the user controls in Settings → Token saver. You can only read its status and stats. Never invent savings figures.'; }
+}
 
 const send = (o) => process.stdout.write(JSON.stringify(o) + '\n');
 async function handle(m) {
   const reply = (result) => send({ jsonrpc: '2.0', id: m.id, result });
   const fail = (code, message) => send({ jsonrpc: '2.0', id: m.id, error: { code, message } });
   try {
-    if (m.method === 'initialize') return reply({ protocolVersion: '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: 'atelier-caveman', version: '1.0.0' }, instructions: INSTRUCTIONS });
+    if (m.method === 'initialize') return reply({ protocolVersion: '2024-11-05', capabilities: { tools: {} }, serverInfo: { name: 'atelier-caveman', version: '1.0.0' }, instructions: instructions() });
     if (m.method === 'tools/list') return reply({ tools: TOOLS });
     if (m.method === 'tools/call') {
       const name = m.params && m.params.name;

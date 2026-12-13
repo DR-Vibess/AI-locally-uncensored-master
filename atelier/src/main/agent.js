@@ -6,13 +6,14 @@ const MAX_STEPS = 14;
 
 // "Brief mode": fewer output tokens. Shortens the wording only, never the work or the safety checks.
 const BRIEF_STYLE = [
-  'Reply style: BRIEF.',
-  'Use short, plain sentences. No greetings, no restating the question, no filler, no recap of what you just did.',
-  'Lead with the result or the next action. Fragments and short lists are fine when clearer.',
-  'Keep file paths, numbers, commands, warnings and error messages exact and complete.',
-  'If something is risky, ambiguous or failed, explain it fully instead of shortening it.',
-  'Brevity applies to wording only: still probe first, still verify results, never skip a step to save words.',
-].join(' ');
+  'Reply style: BRIEF (the user chose this to save time and tokens).',
+  '- Write short, plain sentences. No greetings, no restating the question, no filler.',
+  '- Lead with the result or the next action. Fragments and short lists are fine when clearer.',
+  '- When work is done, report in a line or two: what you made, where it is saved, and what your check showed.',
+  '- Keep file paths, numbers, commands, warnings and error messages exact and complete, in your replies and in tool inputs.',
+  '- If something is risky, ambiguous or failed, explain it fully instead of shortening it. If the user asks for detail, give it.',
+  '- Brevity applies to wording only: still probe first, still verify, and never skip a step to save words.',
+].join('\n');
 
 function cleanSchema(s) {
   const props = {};
